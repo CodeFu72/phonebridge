@@ -21,8 +21,16 @@ class AliasTests(unittest.TestCase):
             self.assertEqual(Favorites(favorites.path).items, {'+15551234567': 'Original'})
             self.assertEqual(aliases.path.stat().st_mode & 0o777, 0o600)
 
-    def test_no_country_code_guessing_and_no_structural_recipient_alias(self):
-        self.assertNotEqual(contact_key('+15551234567'), contact_key('5551234567'))
+    def test_us_ten_digit_number_groups_with_plus_one(self):
+        self.assertEqual(contact_key('+15551234567'), contact_key('5551234567'))
+        self.assertEqual(contact_key('15551234567'), contact_key('5551234567'))
+
+    def test_other_numbers_are_not_given_a_country_code(self):
+        self.assertNotEqual(contact_key('+445551234567'), contact_key('5551234567'))
+        self.assertEqual(contact_key('0123456789'), '0123456789')
+        self.assertEqual(contact_key('+5551234567'), '5551234567')
+
+    def test_no_structural_recipient_alias(self):
         with tempfile.TemporaryDirectory() as directory:
             aliases = Aliases(Path(directory)/'aliases.json')
             for address, name in [('Unknown Name', 'Alias'), ('+15551234567', 'x\nInjected')]:

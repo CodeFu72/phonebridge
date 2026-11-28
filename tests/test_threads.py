@@ -48,3 +48,10 @@ class ThreadTests(unittest.TestCase):
             path = Path(d)/'cleared.json'
             path.write_text(json.dumps({'messages': ['invalid']}))
             with self.assertRaises(ValueError): ClearedThreads(path)
+
+
+class SplitNumberThreadTests(unittest.TestCase):
+    def test_both_spellings_of_one_us_number_share_a_thread(self):
+        messages = [Message('a', '5551230000', '5551230000', 'hi', '20261128T100000'),
+                    Message('b', '+15551230000', 'Morgan', 'yo', '20261128T110000')]
+        self.assertEqual(len({contact_key(m.address) for m in messages}), 1)

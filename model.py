@@ -77,14 +77,20 @@ def write_private_json(path, data):
 
 
 def contact_key(address):
-    # Match a phone's +country-number and country-number spellings without
-    # guessing a missing country code or changing the actual send recipient.
+    # Match a phone's +country-number and country-number spellings for
+    # grouping threads only; the actual send recipient is never changed.
+    # A bare 10-digit US-style number (area code 2-9) is grouped with +1.
     address = address.strip()
     try:
         kind = recipient_field(address)
     except ValueError:
         return address
-    return address.lstrip('+') if kind == 'TEL' else address
+    if kind != 'TEL':
+        return address
+    digits = address.lstrip('+')
+    if not address.startswith('+') and len(digits) == 10 and digits[0] in '23456789':
+        return '1' + digits
+    return digits
 
 
 class Aliases(Favorites):
