@@ -44,6 +44,21 @@ python app.py --demo
 
 The current installer does not remove obsolete application files during upgrades. To uninstall, remove `~/.local/bin/phonebridge` and `~/.local/bin/phonebridge-setup`, the `phonebridge/app` subfolder under your XDG data directory, the desktop entry `io.phonebridge.Desktop.desktop`, the `phonebridge.svg` icon, and the `kirk.phonebridge` menu entry if present. Preserve `cleared.json`, `favorites.json`, `aliases.json` and `preferences.json` unless you intend to delete your local names and settings.
 
+### Install with your coding agent
+
+If you use a coding agent (Claude Code, Codex, Gemini CLI and so on), you can hand it the install. Paste this:
+
+```text
+Install PhoneBridge from https://github.com/CodeFu72/phonebridge on this machine.
+Clone it, then read README.md and HOW-TO.md before running anything.
+Install the packages the README lists, telling me each command and asking
+before anything that needs sudo. Then run python scripts/install.py and
+python -m unittest discover -s tests, and explain any error in plain words.
+Don't pair my phone or change Bluetooth settings; I'll do that part.
+```
+
+Pairing needs you: run `phonebridge-setup` in your own desktop terminal (not inside the agent), compare the six-digit code, and tap **Pair** on the iPhone. See the [How-To guide](HOW-TO.md).
+
 ## First connection
 
 Follow the step-by-step [How-To guide](HOW-TO.md), or run `phonebridge-setup` for guided pairing, permission setup and a message-free access check. From source use `python connect_phone.py`. The Settings gear → **Pair / setup…** button opens the same guide. Returning users with a working bond normally just Connect.
