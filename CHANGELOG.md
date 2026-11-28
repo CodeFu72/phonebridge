@@ -4,7 +4,7 @@
 ## 0.1.0-alpha.3 — one thread per person (2026-11-28)
 
 - A contact whose texts arrived under both `5551234567` and `+15551234567` showed up as two conversations. A bare 10-digit US-style number is now grouped with its +1 spelling, so they share one thread, name, unread count and favorite. This only affects grouping: replies still go to the exact number you saved, and numbers from other countries are never given a country code.
-- Two new tests (92 total).
+- Three new tests (93 total).
 
 ## 0.1.0-alpha.2 — fixes from a read-only code review (2026-11-24)
 
