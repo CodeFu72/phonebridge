@@ -1,6 +1,13 @@
 # Changelog
 
 
+## 0.1.0-alpha.4 — window fits short screens (2026-12-14)
+
+- On laptops with a short screen (like a 1920×1080 panel at 160% scaling), the compact window opened with its top tucked under the bar. Omarchy now draws its own titlebar above floating windows, outside the window's box, and PhoneBridge didn't leave room for it. Placement now reserves that 30px titlebar when it's there, so the whole window, titlebar included, sits between the bar and the bottom of the screen.
+- On a cold start the window could be placed before Hyprland listed it, so it kept its full opening height. Placement now retries briefly until the window shows up.
+- The opening height is capped to the screen, so even before placement it never starts taller than the display.
+- One new test (94 total).
+
 ## 0.1.0-alpha.3 — one thread per person (2026-11-28)
 
 - A contact whose texts arrived under both `5551234567` and `+15551234567` showed up as two conversations. A bare 10-digit US-style number is now grouped with its +1 spelling, so they share one thread, name, unread count and favorite. This only affects grouping: replies still go to the exact number you saved, and numbers from other countries are never given a country code.

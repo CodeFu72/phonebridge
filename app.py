@@ -49,9 +49,19 @@ def padded(box, size=20):
 
 
 class Window(Gtk.ApplicationWindow):
+    @staticmethod
+    def fitting_height(wanted):
+        """Keep the opening height inside small screens (T14: 675 logical, bar 26)."""
+        try:
+            monitors = Gdk.Display.get_default().get_monitors()
+            tallest = max(monitors.get_item(i).get_geometry().height for i in range(monitors.get_n_items()))
+            return max(500, min(wanted, tallest - 90))
+        except Exception:
+            return wanted
+
     def __init__(self, app):
         super().__init__(application=app, title='PhoneBridge')
-        self.set_default_size(940, 640)
+        self.set_default_size(940, self.fitting_height(640))
         self.set_size_request(760, 500)
         self.messages = []
         self.unread = Unread()

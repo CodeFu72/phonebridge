@@ -100,6 +100,16 @@ class PresentationTests(unittest.TestCase):
         clients[0]['title']='Review your text'
         self.assertEqual(placement_commands(clients,workspace,monitors,123,True),[])
 
+    def test_compact_leaves_room_for_omarchy_titlebar_on_short_screen(self):
+        clients,workspace,_=self.fixtures()
+        clients[0]['tags']=['omarchy-titlebar*']
+        t14=[{'width':1920,'height':1080,'scale':1.6,'x':0,'y':0,'reserved':[0,26,0,0],'activeWorkspace':{'id':4}}]
+        commands=dict((c[0],c[1]) for c in placement_commands(clients,workspace,t14,123,True))
+        w,h=map(int,commands['resizewindowpixel'].split(',')[0].split()[1:])
+        x,y=map(int,commands['movewindowpixel'].split(',')[0].split()[1:])
+        self.assertGreaterEqual(y-30,26)
+        self.assertLessEqual(y+h,675)
+
     def test_workspace_mode_tiles_without_moving_other_windows(self):
         clients,workspace,monitors=self.fixtures()
         commands=placement_commands(clients,workspace,monitors,123,False)
