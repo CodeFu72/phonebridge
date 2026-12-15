@@ -12,7 +12,7 @@ import dbus
 gi.require_version('Gtk', '4.0')
 from gi.repository import Gtk, Gdk, Gio, GLib, Pango
 from dbus.mainloop.glib import DBusGMainLoop
-from model import Favorites, Aliases, Preferences, Message, SendGate, readable_time, contact_key, Unread, hide_on_close, insert_emoji, conversation_order, ClearedThreads, find_links, linkify_markup
+from model import Favorites, Aliases, Preferences, Message, SendGate, readable_time, contact_key, Unread, hide_on_close, insert_emoji, conversation_order, ClearedThreads, SentHistory, find_links, linkify_markup
 from composer import Composer
 from synthwave import Backdrop, ChromeTitle, register_fonts
 import theme
@@ -69,6 +69,10 @@ class Window(Gtk.ApplicationWindow):
             self.cleared_threads = ClearedThreads(memory_only=DEMO)
         except (OSError, ValueError):
             self.cleared_threads = None
+        try:
+            self.sent_history = SentHistory(memory_only=DEMO)
+        except (OSError, ValueError):
+            self.sent_history = None
         self.quitting = False
         self.thread_rows = {}
         self.link_previews = {}
@@ -110,6 +114,8 @@ class Window(Gtk.ApplicationWindow):
             except (OSError, ValueError):
                 self.storage_error = 'Notification settings could not be loaded. Alerts are off; existing settings have been preserved.'
         self.alerts = Alerts(lambda text: self.status.set_text(text))
+        if not DEMO:
+            self.messages = self.saved_sent()
         self.build()
         self.connect('close-request', self.close_requested)
         self.connect('notify::is-active', lambda *_: self.mark_viewed())
@@ -300,6 +306,16 @@ class Window(Gtk.ApplicationWindow):
         box.append(self.test_sound)
         self.notifications.connect('notify::active', self.alert_settings_changed)
         self.sound.connect('notify::active', self.alert_settings_changed)
+        box.append(label('HISTORY', 'eyebrow'))
+        sent_row = Gtk.Box(spacing=10)
+        sent_row.append(label('Keep my sent texts', 'muted'))
+        self.sent_switch = Gtk.Switch(valign=Gtk.Align.CENTER)
+        self.sent_switch.set_active(self.preference_items.get('keep_sent', True))
+        self.sent_switch.set_sensitive(self.sent_history is not None)
+        self.sent_switch.set_tooltip_text('Texts you send from PhoneBridge stay in your conversations after you close it, saved only on this computer. Turning this off erases them. Texts typed on the iPhone itself cannot be shown: the iPhone does not share them.')
+        sent_row.append(self.sent_switch)
+        box.append(sent_row)
+        self.sent_switch.connect('notify::active', self.sent_setting_changed)
         box.append(label('WINDOW & STATUS BAR', 'eyebrow'))
         modes = Gtk.Box(spacing=10)
         modes.append(label('Live in status bar', 'muted'))
@@ -372,7 +388,7 @@ class Window(Gtk.ApplicationWindow):
                 self.update_controls()
             return False
         if event == 'reset':
-            self.messages = []
+            self.messages = self.saved_sent()
             self.unread = Unread()
             self.select_peer('', 'New text')
             self.compose.set_text('')
@@ -425,6 +441,7 @@ class Window(Gtk.ApplicationWindow):
             for item in self.messages:
                 if item.key == value['id']:
                     item.status = value['state']
+                    self.keep_sent(item)
             self.gate.finish(value['state'])
             self.status.set_text(value['detail'])
             if value['state'] == 'accepted':
@@ -791,6 +808,11 @@ class Window(Gtk.ApplicationWindow):
                 error.set_text('Could not save the deletion. The thread has been kept.')
                 return
             self.messages = [m for m in self.messages if self.cleared_threads.visible(m)]
+            if self.sent_history is not None:
+                try:
+                    self.sent_history.forget(address)
+                except OSError:
+                    pass
             unread_key = contact_key(address)
             deleted_keys = {m.key for m in snapshot if contact_key(m.address) == unread_key}
             if unread_key in self.unread.items:
@@ -867,6 +889,32 @@ class Window(Gtk.ApplicationWindow):
                 self.status.set_text('Favorite could not be saved. Check the address and local storage.')
                 return
         self.render_sidebar(); self.update_controls()
+
+    def saved_sent(self):
+        if self.sent_history is None or not self.preference_items.get('keep_sent', True):
+            return []
+        return [m for m in self.sent_history.messages()
+                if self.cleared_threads is None or self.cleared_threads.visible(m)]
+
+    def keep_sent(self, message):
+        if self.sent_history is not None and self.preference_items.get('keep_sent', True):
+            try:
+                self.sent_history.record(message)
+            except OSError:
+                self.status.set_text('Sent, but this text could not be saved to history.')
+
+    def sent_setting_changed(self, *_):
+        enabled = self.sent_switch.get_active()
+        try:
+            if not DEMO and self.preferences:
+                self.preferences.set(self.notifications.get_active(), self.sound.get_active(), keep_sent=enabled)
+                self.preference_items = self.preferences.items
+            else:
+                self.preference_items = {**self.preference_items, 'keep_sent': enabled}
+            if not enabled and self.sent_history is not None:
+                self.sent_history.forget()
+        except OSError:
+            self.status.set_text('The sent-text setting could not be saved.')
 
     def alert_settings_changed(self, *_):
         if self.changing_alert_settings:

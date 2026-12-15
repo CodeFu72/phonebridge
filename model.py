@@ -1,4 +1,4 @@
-"""Local state and message presentation. Message bodies are never persisted."""
+"""Local state and message presentation. Incoming bodies are never persisted; texts sent from PhoneBridge are kept in an owner-only file when "Keep my sent texts" is on."""
 from dataclasses import dataclass
 from datetime import datetime
 import hashlib
@@ -114,7 +114,7 @@ class Aliases(Favorites):
 
 
 class Preferences:
-    DEFAULTS = {'notifications_enabled': False, 'sound_enabled': True, 'tray_enabled': True, 'compact_window': True, 'animated_sky': True, 'glass': True}
+    DEFAULTS = {'notifications_enabled': False, 'sound_enabled': True, 'tray_enabled': True, 'compact_window': True, 'animated_sky': True, 'glass': True, 'keep_sent': True}
 
     def __init__(self, path=None):
         data = Path(os.environ.get('XDG_DATA_HOME', str(Path.home()/'.local/share')))
@@ -126,7 +126,7 @@ class Preferences:
                 raise ValueError('Notification preferences are invalid.')
             self.items.update(saved)
 
-    def set(self, enabled, sound, tray=None, compact=None, animated=None, glass=None):
+    def set(self, enabled, sound, tray=None, compact=None, animated=None, glass=None, keep_sent=None):
         updated = {**self.items, 'notifications_enabled': bool(enabled), 'sound_enabled': bool(sound)}
         if tray is not None:
             updated['tray_enabled'] = bool(tray)
@@ -136,6 +136,8 @@ class Preferences:
             updated['animated_sky'] = bool(animated)
         if glass is not None:
             updated['glass'] = bool(glass)
+        if keep_sent is not None:
+            updated['keep_sent'] = bool(keep_sent)
         write_private_json(self.path, updated)
         self.items = updated
 
@@ -291,3 +293,48 @@ def linkify_markup(text):
         last = end
     parts.append(escape(text[last:], quote=False))
     return ''.join(parts)
+
+
+class SentHistory:
+    """Texts sent from PhoneBridge, kept on this computer only (owner-only file).
+
+    The iPhone shares only received texts over Bluetooth, so this is the only way
+    your side of a conversation survives a restart. Texts typed on the phone itself
+    can never appear here."""
+    LIMIT = 2000
+    FIELDS = ('key', 'address', 'name', 'text', 'when', 'status')
+    KEPT = ('accepted', 'uncertain')
+
+    def __init__(self, path=None, memory_only=False):
+        self.path = path or Path(os.environ.get('XDG_DATA_HOME', str(Path.home()/'.local/share')))/'phonebridge/sent.json'
+        self.memory_only = memory_only
+        self.items = []
+        if not memory_only and self.path.exists():
+            data = json.loads(self.path.read_text())
+            if not isinstance(data, list) or any(not isinstance(i, dict) or set(i) != set(self.FIELDS)
+                                                 or any(not isinstance(i[f], str) for f in self.FIELDS) for i in data):
+                raise ValueError('Sent-text history is invalid.')
+            self.items = data
+
+    def messages(self):
+        return [Message(i['key'], i['address'], i['name'], i['text'], i['when'], True, i['status'], 'full') for i in self.items]
+
+    def record(self, message):
+        if message.status not in self.KEPT:
+            return
+        item = {'key': message.key, 'address': message.address, 'name': message.name,
+                'text': message.text, 'when': message.when, 'status': message.status}
+        updated = [i for i in self.items if i['key'] != message.key] + [item]
+        self._save(updated[-self.LIMIT:])
+
+    def forget(self, address=None):
+        key = None if address is None else contact_key(address)
+        self._save([] if key is None else [i for i in self.items if contact_key(i['address']) != key])
+
+    def _save(self, updated):
+        if not self.memory_only:
+            if updated:
+                write_private_json(self.path, updated)
+            else:
+                self.path.unlink(missing_ok=True)
+        self.items = updated

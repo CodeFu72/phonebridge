@@ -1,6 +1,14 @@
 # Changelog
 
 
+## 0.1.0-alpha.5 — your sent texts stay (2026-12-15)
+
+- Texts you send from PhoneBridge now stay in your conversations after you close and reopen it. Before, your side of every conversation vanished at quit, because the iPhone shares only the texts you receive over Bluetooth (a probe confirmed its sent folder is always empty).
+- They're saved only on this computer, in an owner-only file (`~/.local/share/phonebridge/sent.json`), newest 2,000 kept. Only sends the iPhone accepted (or whose receipt was uncertain) are kept.
+- New **Settings → History → Keep my sent texts** switch, on by default. Turning it off erases the saved texts. Deleting a thread also erases your saved texts for that person.
+- Texts typed on the iPhone itself still can't appear; that's an iPhone limit.
+- Eight new tests (102 total).
+
 ## 0.1.0-alpha.4 — window fits short screens (2026-12-14)
 
 - On laptops with a short screen (like a 1920×1080 panel at 160% scaling), the compact window opened with its top tucked under the bar. Omarchy now draws its own titlebar above floating windows, outside the window's box, and PhoneBridge didn't leave room for it. Placement now reserves that 30px titlebar when it's there, so the whole window, titlebar included, sits between the bar and the bottom of the screen.
